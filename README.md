@@ -203,10 +203,10 @@ Error responses follow a consistent JSON structure:
 - **Outcome:** 18 of 18 tests passing, priority live with filter and badge.
 
 ### Entry 2
-- **Task:**
-- **How Code0 helped:**
-- **What I verified independently:**
-- **Outcome:**
+- **Task:** Add sort by deadline and created date
+- **How Code0 helped:** Built a whitelist map for sort values so user input never reaches Mongoose directly, and wired the sort dropdown into the existing filters.
+- **What I verified independently:** Ran the tests, checked all three sort options with filters in the browser, confirmed sort=title returns 400.
+- **Outcome:** 23 of 23 tests passing, sorting live.
 
 ### Entry 3
 - **Task:**
