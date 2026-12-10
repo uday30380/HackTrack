@@ -12,13 +12,18 @@ const formatValidationError = (err) => {
   return errors;
 };
 
+const getValidStatusCode = (err) => {
+  const rawStatus = err.statusCode || err.status;
+  return Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599 ? rawStatus : 500;
+};
+
 // Express recognizes error-handling middleware only when it has all four parameters
 const errorHandler = (err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
 
-  let statusCode = err.statusCode || err.status || 500;
+  let statusCode = getValidStatusCode(err);
   let message = err.message || 'Internal server error';
   let errors = err.errors || {};
 
@@ -34,10 +39,17 @@ const errorHandler = (err, req, res, next) => {
     statusCode = 400;
     message = 'Validation failed';
     errors = formatValidationError(err);
+  } else if (err.code === 11000) {
+    statusCode = 400;
+    const duplicateField = Object.keys(err.keyPattern || err.keyValue || {})[0] || 'field';
+    message = 'Duplicate field value';
+    errors = { [duplicateField]: `${duplicateField} already exists` };
   } else if (statusCode >= 500) {
     message = 'Internal server error';
     errors = {};
-    if (process.env.NODE_ENV !== 'test') {
+    if (process.env.NODE_ENV === 'production') {
+      console.error(`[Error ${statusCode}] ${err.message}`);
+    } else if (process.env.NODE_ENV !== 'test') {
       console.error(err);
     }
   }

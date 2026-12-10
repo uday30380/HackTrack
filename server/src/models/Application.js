@@ -11,6 +11,16 @@ const APPLICATION_STATUSES = [
   'selected',
 ];
 const MAX_NOTES_LENGTH = 500;
+const ALLOWED_FIELDS = [
+  'title',
+  'type',
+  'organization',
+  'status',
+  'priority',
+  'deadline',
+  'link',
+  'notes',
+];
 
 const isValidUrl = (value) => {
   try {
@@ -89,4 +99,5 @@ module.exports.APPLICATION_TYPES = APPLICATION_TYPES;
 module.exports.APPLICATION_PRIORITIES = APPLICATION_PRIORITIES;
 module.exports.APPLICATION_STATUSES = APPLICATION_STATUSES;
 module.exports.MAX_NOTES_LENGTH = MAX_NOTES_LENGTH;
+module.exports.ALLOWED_FIELDS = ALLOWED_FIELDS;
 module.exports.isValidUrl = isValidUrl;

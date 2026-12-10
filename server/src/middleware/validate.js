@@ -4,18 +4,30 @@ const {
   APPLICATION_PRIORITIES,
   APPLICATION_STATUSES,
   MAX_NOTES_LENGTH,
+  ALLOWED_FIELDS,
   isValidUrl,
 } = require('../models/Application');
 
-const ALLOWED_FIELDS = [
-  'title',
-  'type',
-  'organization',
-  'status',
-  'priority',
-  'deadline',
-  'link',
-  'notes',
+const ENUM_VALIDATIONS = [
+  {
+    field: 'type',
+    values: APPLICATION_TYPES,
+    required: true,
+    requiredMessage: 'Type is required',
+    invalidMessage: `Type must be one of: ${APPLICATION_TYPES.join(', ')}`,
+  },
+  {
+    field: 'status',
+    values: APPLICATION_STATUSES,
+    required: false,
+    invalidMessage: `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`,
+  },
+  {
+    field: 'priority',
+    values: APPLICATION_PRIORITIES,
+    required: false,
+    invalidMessage: `Priority must be one of: ${APPLICATION_PRIORITIES.join(', ')}`,
+  },
 ];
 
 const isValidDate = (value) => {
@@ -56,29 +68,20 @@ const validateApplicationFields = (data, { partial = false } = {}) => {
     if (error) errors.title = error;
   }
 
-  if (!partial || data.type !== undefined) {
-    if (!data.type) {
-      errors.type = 'Type is required';
-    } else if (!APPLICATION_TYPES.includes(data.type)) {
-      errors.type = `Type must be one of: ${APPLICATION_TYPES.join(', ')}`;
+  for (const { field, values, required, requiredMessage, invalidMessage } of ENUM_VALIDATIONS) {
+    const shouldCheck = (required && !partial) || data[field] !== undefined;
+    if (!shouldCheck) continue;
+
+    if (required && !data[field]) {
+      errors[field] = requiredMessage;
+    } else if (!values.includes(data[field])) {
+      errors[field] = invalidMessage;
     }
   }
 
   if (!partial || data.organization !== undefined) {
     const error = validateRequiredString(data.organization, 'Organization');
     if (error) errors.organization = error;
-  }
-
-  if (data.status !== undefined) {
-    if (!APPLICATION_STATUSES.includes(data.status)) {
-      errors.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
-    }
-  }
-
-  if (data.priority !== undefined) {
-    if (!APPLICATION_PRIORITIES.includes(data.priority)) {
-      errors.priority = `Priority must be one of: ${APPLICATION_PRIORITIES.join(', ')}`;
-    }
   }
 
   if (!partial || data.deadline !== undefined) {
@@ -109,6 +112,14 @@ const validateApplicationFields = (data, { partial = false } = {}) => {
 };
 
 const validateApplication = (partial = false) => (req, res, next) => {
+  if (Array.isArray(req.body)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Request body must be a JSON object',
+      errors: {},
+    });
+  }
+
   const data = req.body && typeof req.body === 'object' ? req.body : {};
 
   if (partial && !ALLOWED_FIELDS.some((field) => data[field] !== undefined)) {

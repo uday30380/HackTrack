@@ -3,44 +3,8 @@ const {
   APPLICATION_TYPES,
   APPLICATION_PRIORITIES,
   APPLICATION_STATUSES,
+  ALLOWED_FIELDS,
 } = Application;
-
-const ALLOWED_FIELDS = [
-  'title',
-  'type',
-  'organization',
-  'status',
-  'priority',
-  'deadline',
-  'link',
-  'notes',
-];
-
-const normalizeDeadline = (value) => {
-  // Store date-only strings at noon UTC so the calendar day stays the same across timezones
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return new Date(`${value}T12:00:00.000Z`);
-  }
-  return value;
-};
-
-const pickApplicationFields = (body = {}) => {
-  const payload = {};
-  for (const field of ALLOWED_FIELDS) {
-    if (body[field] !== undefined) {
-      payload[field] = field === 'deadline' ? normalizeDeadline(body[field]) : body[field];
-    }
-  }
-  return payload;
-};
-
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const createNotFoundError = () => {
-  const error = new Error('Application not found');
-  error.statusCode = 404;
-  return error;
-};
 
 const QUERY_FILTERS = [
   {
@@ -60,157 +24,177 @@ const QUERY_FILTERS = [
   },
 ];
 
+// Whitelist map prevents raw query strings from reaching Mongoose .sort()
 const SORT_MAP = {
   deadline: { deadline: 1, createdAt: -1 },
   '-deadline': { deadline: -1, createdAt: -1 },
   '-createdAt': { createdAt: -1 },
 };
 
-const getApplications = async (req, res, next) => {
-  try {
-    const { search, sort } = req.query;
-    const filter = {};
-    const queryErrors = {};
+const asyncHandler = (fn) => (req, res, next) => {
+  Promise.resolve(fn(req, res, next)).catch(next);
+};
 
-    for (const { key, allowed, message } of QUERY_FILTERS) {
-      const value = req.query[key];
-      if (value !== undefined && value !== '') {
-        if (typeof value !== 'string' || !allowed.includes(value)) {
-          queryErrors[key] = message;
-        } else {
-          filter[key] = value;
-        }
-      }
+const createHttpError = (message, statusCode, errors = {}) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  error.errors = errors;
+  return error;
+};
+
+const ensureApplicationExists = (application) => {
+  if (!application) {
+    throw createHttpError('Application not found', 404);
+  }
+  return application;
+};
+
+const normalizeDeadline = (value) => {
+  // Store date-only strings at noon UTC so the calendar day stays the same across timezones
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T12:00:00.000Z`);
+  }
+  return value;
+};
+
+const buildApplicationPayload = (body = {}) => {
+  const payload = {};
+  for (const field of ALLOWED_FIELDS) {
+    if (body[field] !== undefined) {
+      payload[field] = field === 'deadline' ? normalizeDeadline(body[field]) : body[field];
     }
+  }
+  return payload;
+};
 
-    let sortOption = SORT_MAP['-createdAt'];
-    if (sort !== undefined && sort !== '') {
-      if (typeof sort !== 'string' || !Object.hasOwn(SORT_MAP, sort)) {
-        queryErrors.sort = 'Sort must be deadline, -deadline or -createdAt';
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const parseListQuery = (query = {}) => {
+  const parsed = {};
+  const queryErrors = {};
+
+  for (const { key, allowed, message } of QUERY_FILTERS) {
+    const value = query[key];
+    if (value !== undefined && value !== '') {
+      if (typeof value !== 'string' || !allowed.includes(value)) {
+        queryErrors[key] = message;
       } else {
-        sortOption = SORT_MAP[sort];
+        parsed[key] = value;
       }
     }
+  }
 
-    if (Object.keys(queryErrors).length > 0) {
-      const error = new Error('Invalid query parameters');
-      error.statusCode = 400;
-      error.errors = queryErrors;
-      return next(error);
+  let sortOption = SORT_MAP['-createdAt'];
+  if (query.sort !== undefined && query.sort !== '') {
+    if (typeof query.sort !== 'string' || !Object.hasOwn(SORT_MAP, query.sort)) {
+      queryErrors.sort = 'Sort must be deadline, -deadline or -createdAt';
+    } else {
+      sortOption = SORT_MAP[query.sort];
     }
-
-    if (search && typeof search === 'string' && search.trim()) {
-      const searchRegex = new RegExp(escapeRegex(search.trim()), 'i');
-      filter.$or = [{ title: searchRegex }, { organization: searchRegex }];
-    }
-
-    const applications = await Application.find(filter).sort(sortOption);
-
-    res.status(200).json({
-      success: true,
-      count: applications.length,
-      data: applications,
-    });
-  } catch (error) {
-    next(error);
   }
+
+  if (Object.keys(queryErrors).length > 0) {
+    throw createHttpError('Invalid query parameters', 400, queryErrors);
+  }
+
+  return {
+    ...parsed,
+    search: typeof query.search === 'string' ? query.search.trim() : '',
+    sortOption,
+  };
 };
 
-const getUpcomingApplications = async (req, res, next) => {
-  try {
-    // Use local day boundaries so upcoming deadlines match the user's current calendar day
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+const buildApplicationFilter = ({ type, status, priority, search }) => {
+  const filter = {};
+  if (type) filter.type = type;
+  if (status) filter.status = status;
+  if (priority) filter.priority = priority;
 
-    const sevenDaysLater = new Date(startOfToday);
-    sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
-    sevenDaysLater.setHours(23, 59, 59, 999);
-
-    const applications = await Application.find({
-      deadline: { $gte: startOfToday, $lte: sevenDaysLater },
-    }).sort({ deadline: 1 });
-
-    res.status(200).json({
-      success: true,
-      count: applications.length,
-      data: applications,
-    });
-  } catch (error) {
-    next(error);
+  if (search) {
+    const searchRegex = new RegExp(escapeRegex(search), 'i');
+    filter.$or = [{ title: searchRegex }, { organization: searchRegex }];
   }
+
+  return filter;
 };
 
-const getApplicationById = async (req, res, next) => {
-  try {
-    const application = await Application.findById(req.params.id);
+const getApplications = asyncHandler(async (req, res) => {
+  const { sortOption, ...queryParams } = parseListQuery(req.query);
+  const filter = buildApplicationFilter(queryParams);
+  const applications = await Application.find(filter).sort(sortOption);
 
-    if (!application) {
-      return next(createNotFoundError());
-    }
+  res.status(200).json({
+    success: true,
+    count: applications.length,
+    data: applications,
+  });
+});
 
-    res.status(200).json({
-      success: true,
-      data: application,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+const getUpcomingApplications = asyncHandler(async (req, res) => {
+  // Use local day boundaries so upcoming deadlines match the user's current calendar day
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
 
-const createApplication = async (req, res, next) => {
-  try {
-    const payload = pickApplicationFields(req.body);
-    const application = await Application.create(payload);
+  const sevenDaysLater = new Date(startOfToday);
+  sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
+  sevenDaysLater.setHours(23, 59, 59, 999);
 
-    res.status(201).json({
-      success: true,
-      message: 'Application created successfully',
-      data: application,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+  const applications = await Application.find({
+    deadline: { $gte: startOfToday, $lte: sevenDaysLater },
+  }).sort({ deadline: 1 });
 
-const updateApplication = async (req, res, next) => {
-  try {
-    const payload = pickApplicationFields(req.body);
-    const application = await Application.findByIdAndUpdate(req.params.id, payload, {
+  res.status(200).json({
+    success: true,
+    count: applications.length,
+    data: applications,
+  });
+});
+
+const getApplicationById = asyncHandler(async (req, res) => {
+  const application = ensureApplicationExists(await Application.findById(req.params.id));
+
+  res.status(200).json({
+    success: true,
+    data: application,
+  });
+});
+
+const createApplication = asyncHandler(async (req, res) => {
+  const payload = buildApplicationPayload(req.body);
+  const application = await Application.create(payload);
+
+  res.status(201).json({
+    success: true,
+    message: 'Application created successfully',
+    data: application,
+  });
+});
+
+const updateApplication = asyncHandler(async (req, res) => {
+  const payload = buildApplicationPayload(req.body);
+  const application = ensureApplicationExists(
+    await Application.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true,
-    });
+    })
+  );
 
-    if (!application) {
-      return next(createNotFoundError());
-    }
+  res.status(200).json({
+    success: true,
+    message: 'Application updated successfully',
+    data: application,
+  });
+});
 
-    res.status(200).json({
-      success: true,
-      message: 'Application updated successfully',
-      data: application,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+const deleteApplication = asyncHandler(async (req, res) => {
+  const application = ensureApplicationExists(await Application.findByIdAndDelete(req.params.id));
 
-const deleteApplication = async (req, res, next) => {
-  try {
-    const application = await Application.findByIdAndDelete(req.params.id);
-
-    if (!application) {
-      return next(createNotFoundError());
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Application deleted successfully',
-      data: application,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+  res.status(200).json({
+    success: true,
+    message: 'Application deleted successfully',
+    data: application,
+  });
+});
 
 module.exports = {
   getApplications,
