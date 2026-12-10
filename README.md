@@ -168,7 +168,7 @@ Base path: `/api/applications` (plus `/api/health`)
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Health check | — | `200` |
 | `GET` | `/api/applications` | List all applications | `?type=&status=&search=` | `200` |
-| `GET` | `/api/applications/upcoming` | Deadlines due in the next 7 days (sorted ascending) | — | `200` |
+| `GET` | `/api/applications/upcoming` | Deadlines due in the next 7 days across all statuses (sorted ascending) | — | `200` |
 | `GET` | `/api/applications/:id` | Get a single application by ID | `:id` (ObjectId) | `200` |
 | `POST` | `/api/applications` | Create a new application | JSON body (`title`, `type`, `organization`, `deadline`, optional `status`, `link`, `notes`) | `201` |
 | `PUT` | `/api/applications/:id` | Update an existing application | `:id` + JSON fields to update | `200` |
@@ -209,10 +209,10 @@ Error responses follow a consistent JSON structure:
 - **Outcome:** 23 of 23 tests passing, sorting live.
 
 ### Entry 3
-- **Task:**
-- **How Code0 helped:**
-- **What I verified independently:**
-- **Outcome:**
+- **Task:** Review test coverage and add edge case tests
+- **How Code0 helped:** Reviewed the existing suite, listed untested cases, and wrote one isolated test per edge case.
+- **What I verified independently:** Read the coverage list, checked each new test matches a real gap, ran the full suite.
+- **Outcome:** 38 tests passing.
 
 ### Entry 4
 - **Task:**
