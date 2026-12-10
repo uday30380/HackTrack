@@ -197,10 +197,10 @@ Error responses follow a consistent JSON structure:
 ## Using Code0
 
 ### Entry 1
-- **Task:**
-- **How Code0 helped:**
-- **What I verified independently:**
-- **Outcome:**
+- **Task:** Add priority field (low, medium, high) with filter and badge
+- **How Code0 helped:** Generated the priority field across model, validation, API filter and UI, then added query validation for invalid type, status and priority with tests.
+- **What I verified independently:** Ran tests, checked create, edit, filter and default Medium in the browser, confirmed invalid priority returns 400
+- **Outcome:** 18 of 18 tests passing, priority live with filter and badge.
 
 ### Entry 2
 - **Task:**
