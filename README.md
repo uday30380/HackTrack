@@ -73,15 +73,17 @@ hacktrack/
   README.md
 ```
 
-### Request Flow (React -> Express -> MongoDB)
+## How a request flows
 
-1. A user interacts with a React page or component (for example, submitting `ApplicationForm` or changing a filter on `ApplicationsPage`).
-2. The page calls a helper in `client/src/api/applications.js`, which sends an HTTP `fetch` request to the Express server (`VITE_API_URL`, defaulting to `http://localhost:5000/api`).
-3. `server/src/app.js` applies `cors` (allowing the React dev origin) and `express.json()`, then routes `/api/applications/*` to `applicationRoutes.js`.
-4. Route middleware in `validate.js` validates request payloads and `:id` ObjectId format, returning `400` with per-field errors immediately if invalid.
-5. `applicationController.js` executes queries/mutations through the Mongoose `Application` model against MongoDB Atlas.
-6. Successful responses return `{ success: true, ... }` JSON; missing records (`404`), Mongoose errors, or unexpected failures flow via `next(error)` into `errorHandler.js`, returning `{ success: false, message, errors }`.
-7. `client/src/api/applications.js` parses the JSON response (or throws an `ApiError` containing field errors), and React updates the UI state.
+Here is the 7-step lifecycle for `POST /api/applications` (with the same pattern used across all endpoints):
+
+1. **Global middleware (`server/src/app.js`)**: An incoming request passes through `cors(...)` (allowing the React dev origin) and `express.json()` (parsing the JSON body into `req.body`; malformed JSON triggers a `SyntaxError` straight into `errorHandler` with `400`).
+2. **Router (`server/src/routes/applicationRoutes.js`)**: Express matches `/api/applications` + `POST /` and chains `validateCreateApplication` followed by `createApplication`.
+3. **Validation middleware (`server/src/middleware/validate.js`)**: Checks required strings (`title`, `organization`), enums (`type`, `status`, `priority`), calendar date (`deadline`), optional `http/https` URL (`link`), and max 500-char `notes`. Invalid input returns `400 { success: false, message: 'Validation failed', errors }` immediately; valid input calls `next()`.
+4. **Controller (`server/src/controllers/applicationController.js`)**: `createApplication` extracts only `ALLOWED_FIELDS` with `buildApplicationPayload(req.body)`, normalizes any `YYYY-MM-DD` `deadline` to noon UTC (`T12:00:00.000Z`), and calls `Application.create(payload)`.
+5. **Model & Database (`server/src/models/Application.js` + MongoDB Atlas)**: Mongoose applies defaults (`status: 'wishlist'`, `priority: 'medium'`), trims strings, runs schema validation, adds `createdAt` / `updatedAt` timestamps, and inserts the document into MongoDB.
+6. **Success Response**: The controller sends `201 { success: true, message: 'Application created successfully', data: application }`.
+7. **Error Handling (`server/src/middleware/errorHandler.js`)**: Any error thrown or forwarded via `next(error)` (caught by `asyncHandler`) flows into the 4-argument `errorHandler(err, req, res, next)`, which maps `ValidationError`, `CastError`, duplicate keys (`11000`), `404` missing records, or `500` server errors into consistent `{ success: false, message, errors }` JSON.
 
 ## Setup and Installation
 
@@ -215,10 +217,10 @@ Error responses follow a consistent JSON structure:
 - **Outcome:** 38 tests passing.
 
 ### Entry 4
-- **Task:**
-- **How Code0 helped:**
-- **What I verified independently:**
-- **Outcome:**
+- **Task:** Review and refactor the controller and error handler
+- **How Code0 helped:** Reviewed the controller, validation and error handler, found duplicated field lists and repeated try/catch, explained the request flow, then extracted asyncHandler, createHttpError and query helpers, and added duplicate key handling.
+- **What I verified independently:** Read the review before approving edits, confirmed the same 38 tests pass, ran the app in the browser.
+- **Outcome:** 38 of 38 tests passing, no API changes, cleaner controller.
 
 ## Known Limitations
 
