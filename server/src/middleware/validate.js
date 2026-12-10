@@ -1,0 +1,123 @@
+const mongoose = require('mongoose');
+const {
+  APPLICATION_TYPES,
+  APPLICATION_STATUSES,
+  MAX_NOTES_LENGTH,
+  isValidUrl,
+} = require('../models/Application');
+
+const ALLOWED_FIELDS = ['title', 'type', 'organization', 'status', 'deadline', 'link', 'notes'];
+
+const isValidDate = (value) => {
+  if (!value || typeof value === 'boolean') return false;
+  if (typeof value !== 'string' && !(value instanceof Date)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime());
+};
+
+const validateRequiredString = (value, label) => {
+  if (value === undefined || value === null) return `${label} is required`;
+  if (typeof value !== 'string') return `${label} must be a string`;
+  if (!value.trim()) return `${label} is required`;
+  return null;
+};
+
+const validateApplicationFields = (data, { partial = false } = {}) => {
+  const errors = {};
+
+  if (!partial || data.title !== undefined) {
+    const error = validateRequiredString(data.title, 'Title');
+    if (error) errors.title = error;
+  }
+
+  if (!partial || data.type !== undefined) {
+    if (!data.type) {
+      errors.type = 'Type is required';
+    } else if (!APPLICATION_TYPES.includes(data.type)) {
+      errors.type = `Type must be one of: ${APPLICATION_TYPES.join(', ')}`;
+    }
+  }
+
+  if (!partial || data.organization !== undefined) {
+    const error = validateRequiredString(data.organization, 'Organization');
+    if (error) errors.organization = error;
+  }
+
+  if (data.status !== undefined) {
+    if (!APPLICATION_STATUSES.includes(data.status)) {
+      errors.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
+    }
+  }
+
+  if (!partial || data.deadline !== undefined) {
+    if (!data.deadline) {
+      errors.deadline = 'Deadline is required';
+    } else if (!isValidDate(data.deadline)) {
+      errors.deadline = 'Deadline must be a valid date';
+    }
+  }
+
+  if (data.link !== undefined && data.link !== null) {
+    if (typeof data.link !== 'string') {
+      errors.link = 'Link must be a string';
+    } else if (data.link.trim() && !isValidUrl(data.link.trim())) {
+      errors.link = 'Link must be a valid URL starting with http:// or https://';
+    }
+  }
+
+  if (data.notes !== undefined && data.notes !== null) {
+    if (typeof data.notes !== 'string') {
+      errors.notes = 'Notes must be a string';
+    } else if (data.notes.trim().length > MAX_NOTES_LENGTH) {
+      errors.notes = `Notes cannot exceed ${MAX_NOTES_LENGTH} characters`;
+    }
+  }
+
+  return errors;
+};
+
+const validateApplication = (partial = false) => (req, res, next) => {
+  const data = req.body && typeof req.body === 'object' ? req.body : {};
+
+  if (partial && !ALLOWED_FIELDS.some((field) => data[field] !== undefined)) {
+    return res.status(400).json({
+      success: false,
+      message: 'At least one valid field is required to update',
+      errors: {},
+    });
+  }
+
+  const errors = validateApplicationFields(data, { partial });
+
+  if (Object.keys(errors).length > 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation failed',
+      errors,
+    });
+  }
+
+  next();
+};
+
+const validateObjectId = (req, res, next) => {
+  const { id } = req.params;
+  // Mongoose considers any 12-char string valid, so also require 24 hex characters
+  const isValidHexId = mongoose.Types.ObjectId.isValid(id) && /^[0-9a-fA-F]{24}$/.test(id);
+
+  if (!isValidHexId) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid application ID format',
+      errors: { id: 'Must be a valid 24-character MongoDB ObjectId' },
+    });
+  }
+
+  next();
+};
+
+module.exports = {
+  validateCreateApplication: validateApplication(false),
+  validateUpdateApplication: validateApplication(true),
+  validateObjectId,
+};
