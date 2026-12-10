@@ -9,7 +9,7 @@ Students applying to dozens of internships and hackathons often scatter links, d
 ## Features
 
 - **Dashboard Overview**: Displays application counts across every status stage (`wishlist`, `applied`, `in-progress`, `shortlisted`, `rejected`, `selected`) and highlights deadlines due in the next 7 days sorted chronologically.
-- **Filterable Applications List**: Browse all entries as responsive cards, filter by `type` (`internship` or `hackathon`) and `status`, and search case-insensitively by `title` or `organization`.
+- **Filterable & Sortable Applications List**: Browse all entries as responsive cards with `priority` badges (`low`, `medium`, `high`), filter by `type`, `status`, and `priority`, search case-insensitively by `title` or `organization`, and sort by newest added, deadline soonest, or deadline latest.
 - **Add & Edit Form**: Validates required fields, URL format, and 500-character notes limit on the client while displaying per-field validation errors returned by the backend API.
 - **Safe Delete**: Requires an explicit confirmation dialog before deleting an entry.
 - **Consistent UI States**: Loading, empty, and retryable error states across every view.
@@ -57,11 +57,11 @@ hacktrack/
         ConfirmDialog.jsx          # Delete confirmation modal
         Navbar.jsx                 # Top navigation bar & Add button
         StateMessage.jsx           # Shared loading, empty, and error state UI
-        StatusBadge.jsx            # Type and status pill badges
+        StatusBadge.jsx            # Type, status, and priority pill badges
         applicationMeta.js         # UI labels, date formatters, and URL helper
       pages/
         DashboardPage.jsx          # Status counts + Upcoming Deadlines (next 7 days)
-        ApplicationsPage.jsx       # Searchable and filterable list view
+        ApplicationsPage.jsx       # Searchable, filterable, and sortable list view
       App.jsx                      # Top-level view, modal, and refresh coordination
       index.css                    # Responsive plain CSS styles
       main.jsx                     # React DOM mount
@@ -69,6 +69,8 @@ hacktrack/
     index.html
     vite.config.js
     package.json
+  docs/
+    screenshots/                   # Project screenshots for README
   .gitignore
   README.md
 ```
@@ -155,7 +157,7 @@ Open `http://localhost:5173` in your browser.
 
 ### Run Backend Tests
 
-The test suite uses Jest, Supertest, and `mongodb-memory-server` (no external MongoDB connection required):
+The test suite uses Jest, Supertest, and `mongodb-memory-server` (`38` integration tests, no external MongoDB connection required):
 
 ```bash
 cd server
@@ -169,12 +171,15 @@ Base path: `/api/applications` (plus `/api/health`)
 | Method | Endpoint | Description | Query / Body | Success Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Health check | — | `200` |
-| `GET` | `/api/applications` | List all applications | `?type=&status=&search=` | `200` |
-| `GET` | `/api/applications/upcoming` | Deadlines due in the next 7 days across all statuses (sorted ascending) | — | `200` |
+| `GET` | `/api/applications` | List all applications with filtering & sorting | `?type=&status=&priority=&sort=&search=` | `200` |
+| `GET` | `/api/applications/upcoming` | Deadlines due in the next 7 local days across all statuses (sorted ascending) | — | `200` |
 | `GET` | `/api/applications/:id` | Get a single application by ID | `:id` (ObjectId) | `200` |
-| `POST` | `/api/applications` | Create a new application | JSON body (`title`, `type`, `organization`, `deadline`, optional `status`, `link`, `notes`) | `201` |
+| `POST` | `/api/applications` | Create a new application | JSON body (`title`, `type`, `organization`, `deadline`, optional `status`, `priority`, `link`, `notes`) | `201` |
 | `PUT` | `/api/applications/:id` | Update an existing application | `:id` + JSON fields to update | `200` |
 | `DELETE` | `/api/applications/:id` | Delete an application | `:id` (ObjectId) | `200` |
+
+- Allowed `sort` values on `GET /api/applications`: `deadline`, `-deadline`, `-createdAt` (default `-createdAt`).
+- `/api/applications/upcoming` intentionally filters only by the 7-day local deadline window across all statuses (including `rejected` or `selected` entries).
 
 Error responses follow a consistent JSON structure:
 
@@ -190,11 +195,16 @@ Error responses follow a consistent JSON structure:
 
 ## Screenshots
 
-> Add your screenshots here after running the application locally.
+> Save your screenshots in `docs/screenshots/` to display them here.
 
-- **Dashboard View (Status Counts & Upcoming Deadlines):** `![Dashboard Screenshot](./screenshots/dashboard.png)`
-- **Applications List & Filters:** `![Applications List Screenshot](./screenshots/applications-list.png)`
-- **Add / Edit Application Form:** `![Application Form Screenshot](./screenshots/application-form.png)`
+- **Dashboard View (Status Counts & Upcoming Deadlines):**
+  ![Dashboard Screenshot](docs/screenshots/dashboard.png)
+- **Applications List, Filters & Sort:**
+  ![Applications List Screenshot](docs/screenshots/list-filters.png)
+- **Add / Edit Application Form & Validation:**
+  ![Application Form Screenshot](docs/screenshots/form-validation.png)
+- **Delete Confirmation Dialog:**
+  ![Delete Confirmation Screenshot](docs/screenshots/delete-dialog.png)
 
 ## Using Code0
 
