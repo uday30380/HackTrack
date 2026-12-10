@@ -195,6 +195,8 @@ Error responses follow a consistent JSON structure:
 
 ## Screenshots
 
+> Screenshots use sample data to show the features; the entries are not real application records.
+
 ### Dashboard View (Status Counts & Upcoming Deadlines)
 ![Dashboard Screenshot](docs/screenshots/dashboard.png)
 
@@ -209,27 +211,29 @@ Error responses follow a consistent JSON structure:
 
 ## Using Code0
 
+> Note: Much of the implementation for these tasks was generated with Google Antigravity, an AI coding agent, alongside Code0. Each entry below describes the AI-assisted work and what I verified myself.
+
 ### Entry 1
 - **Task:** Add priority field (low, medium, high) with filter and badge
-- **How Code0 helped:** Generated the priority field across model, validation, API filter and UI, then added query validation for invalid type, status and priority with tests.
+- **How the AI tools helped:** Generated the priority field across model, validation, API filter and UI, then added query validation for invalid type, status and priority with tests.
 - **What I verified independently:** Ran tests, checked create, edit, filter and default Medium in the browser, confirmed invalid priority returns 400
 - **Outcome:** 18 of 18 tests passing, priority live with filter and badge.
 
 ### Entry 2
 - **Task:** Add sort by deadline and created date
-- **How Code0 helped:** Built a whitelist map for sort values so user input never reaches Mongoose directly, and wired the sort dropdown into the existing filters.
+- **How the AI tools helped:** Built a whitelist map for sort values so user input never reaches Mongoose directly, and wired the sort dropdown into the existing filters.
 - **What I verified independently:** Ran the tests, checked all three sort options with filters in the browser, confirmed sort=title returns 400.
 - **Outcome:** 23 of 23 tests passing, sorting live.
 
 ### Entry 3
 - **Task:** Review test coverage and add edge case tests
-- **How Code0 helped:** Reviewed the existing suite, listed untested cases, and wrote one isolated test per edge case.
+- **How the AI tools helped:** Reviewed the existing suite, listed untested cases, and wrote one isolated test per edge case.
 - **What I verified independently:** Read the coverage list, checked each new test matches a real gap, ran the full suite.
 - **Outcome:** 38 tests passing.
 
 ### Entry 4
 - **Task:** Review and refactor the controller and error handler
-- **How Code0 helped:** Reviewed the controller, validation and error handler, found duplicated field lists and repeated try/catch, explained the request flow, then extracted asyncHandler, createHttpError and query helpers, and added duplicate key handling.
+- **How the AI tools helped:** Reviewed the controller, validation and error handler, found duplicated field lists and repeated try/catch, explained the request flow, then extracted asyncHandler, createHttpError and query helpers, and added duplicate key handling.
 - **What I verified independently:** Read the review before approving edits, confirmed the same 38 tests pass, ran the app in the browser.
 - **Outcome:** 38 of 38 tests passing, no API changes, cleaner controller.
 
