@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { getApplications } from '../api/applications';
 import ApplicationCard from '../components/ApplicationCard';
 import StateMessage from '../components/StateMessage';
-import { PRIORITY_OPTIONS, STATUS_OPTIONS, TYPE_OPTIONS } from '../components/applicationMeta';
+import {
+  PRIORITY_OPTIONS,
+  SORT_OPTIONS,
+  STATUS_OPTIONS,
+  TYPE_OPTIONS,
+} from '../components/applicationMeta';
 
 function ApplicationsPage({
   refreshKey,
@@ -16,6 +21,7 @@ function ApplicationsPage({
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [sortBy, setSortBy] = useState('-createdAt');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -44,6 +50,7 @@ function ApplicationsPage({
         type: typeFilter,
         status: statusFilter,
         priority: priorityFilter,
+        sort: sortBy,
         search: debouncedSearch,
       });
       setApplications(items);
@@ -52,20 +59,21 @@ function ApplicationsPage({
     } finally {
       setLoading(false);
     }
-  }, [typeFilter, statusFilter, priorityFilter, debouncedSearch]);
+  }, [typeFilter, statusFilter, priorityFilter, sortBy, debouncedSearch]);
 
   useEffect(() => {
     loadApplications();
   }, [loadApplications, refreshKey]);
 
   const hasActiveFilters = Boolean(
-    typeFilter || statusFilter || priorityFilter || searchInput.trim()
+    typeFilter || statusFilter || priorityFilter || searchInput.trim() || sortBy !== '-createdAt'
   );
 
   const handleClearFilters = () => {
     setTypeFilter('');
     setStatusFilter('');
     setPriorityFilter('');
+    setSortBy('-createdAt');
     setSearchInput('');
     setDebouncedSearch('');
   };
@@ -132,6 +140,19 @@ function ApplicationsPage({
           {PRIORITY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Sort by"
+          value={sortBy}
+          onChange={(event) => setSortBy(event.target.value)}
+          className="filter-select"
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              Sort: {option.label}
             </option>
           ))}
         </select>

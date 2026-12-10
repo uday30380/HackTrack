@@ -230,6 +230,97 @@ describe('GET /api/applications and /api/applications/upcoming', () => {
     expect(badStatusRes.body.errors).toHaveProperty('status');
   });
 
+  const seedSortFixtures = async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 15));
+
+    await Application.create(
+      validPayload({
+        title: 'First Added (Middle Deadline)',
+        priority: 'high',
+        deadline: daysFromToday(5),
+      })
+    );
+    await pause();
+    await Application.create(
+      validPayload({
+        title: 'Second Added (Latest Deadline)',
+        priority: 'low',
+        deadline: daysFromToday(10),
+      })
+    );
+    await pause();
+    await Application.create(
+      validPayload({
+        title: 'Third Added (Soonest Deadline)',
+        priority: 'high',
+        deadline: daysFromToday(2),
+      })
+    );
+  };
+
+  it('sorts items ascending by deadline when ?sort=deadline', async () => {
+    await seedSortFixtures();
+
+    const res = await request(app).get('/api/applications').query({ sort: 'deadline' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((item) => item.title)).toEqual([
+      'Third Added (Soonest Deadline)',
+      'First Added (Middle Deadline)',
+      'Second Added (Latest Deadline)',
+    ]);
+  });
+
+  it('sorts items descending by deadline when ?sort=-deadline', async () => {
+    await seedSortFixtures();
+
+    const res = await request(app).get('/api/applications').query({ sort: '-deadline' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((item) => item.title)).toEqual([
+      'Second Added (Latest Deadline)',
+      'First Added (Middle Deadline)',
+      'Third Added (Soonest Deadline)',
+    ]);
+  });
+
+  it('defaults to newest created first when no sort is given', async () => {
+    await seedSortFixtures();
+
+    const res = await request(app).get('/api/applications');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((item) => item.title)).toEqual([
+      'Third Added (Soonest Deadline)',
+      'Second Added (Latest Deadline)',
+      'First Added (Middle Deadline)',
+    ]);
+  });
+
+  it('returns 400 when ?sort=title is passed', async () => {
+    const res = await request(app).get('/api/applications').query({ sort: 'title' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.errors).toEqual({
+      sort: 'Sort must be deadline, -deadline or -createdAt',
+    });
+  });
+
+  it('combines ?sort=deadline with ?priority=high filter', async () => {
+    await seedSortFixtures();
+
+    const res = await request(app)
+      .get('/api/applications')
+      .query({ sort: 'deadline', priority: 'high' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((item) => item.title)).toEqual([
+      'Third Added (Soonest Deadline)',
+      'First Added (Middle Deadline)',
+    ]);
+  });
+
   test('GET /api/applications/upcoming returns items due in the next 7 days sorted by deadline', async () => {
     await Application.create([
       validPayload({ title: 'Past Deadline', deadline: daysFromToday(-2) }),

@@ -55,6 +55,7 @@ export const getApplications = async (filters = {}) => {
   if (filters.type) params.set('type', filters.type);
   if (filters.status) params.set('status', filters.status);
   if (filters.priority) params.set('priority', filters.priority);
+  if (filters.sort) params.set('sort', filters.sort);
   if (filters.search && filters.search.trim()) {
     params.set('search', filters.search.trim());
   }

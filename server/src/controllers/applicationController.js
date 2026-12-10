@@ -60,9 +60,15 @@ const QUERY_FILTERS = [
   },
 ];
 
+const SORT_MAP = {
+  deadline: { deadline: 1, createdAt: -1 },
+  '-deadline': { deadline: -1, createdAt: -1 },
+  '-createdAt': { createdAt: -1 },
+};
+
 const getApplications = async (req, res, next) => {
   try {
-    const { search } = req.query;
+    const { search, sort } = req.query;
     const filter = {};
     const queryErrors = {};
 
@@ -74,6 +80,15 @@ const getApplications = async (req, res, next) => {
         } else {
           filter[key] = value;
         }
+      }
+    }
+
+    let sortOption = SORT_MAP['-createdAt'];
+    if (sort !== undefined && sort !== '') {
+      if (typeof sort !== 'string' || !Object.hasOwn(SORT_MAP, sort)) {
+        queryErrors.sort = 'Sort must be deadline, -deadline or -createdAt';
+      } else {
+        sortOption = SORT_MAP[sort];
       }
     }
 
@@ -89,7 +104,7 @@ const getApplications = async (req, res, next) => {
       filter.$or = [{ title: searchRegex }, { organization: searchRegex }];
     }
 
-    const applications = await Application.find(filter).sort({ deadline: 1, createdAt: -1 });
+    const applications = await Application.find(filter).sort(sortOption);
 
     res.status(200).json({
       success: true,

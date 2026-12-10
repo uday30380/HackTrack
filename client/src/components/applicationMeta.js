@@ -18,6 +18,12 @@ export const PRIORITY_OPTIONS = [
   { value: 'high', label: 'High' },
 ];
 
+export const SORT_OPTIONS = [
+  { value: '-createdAt', label: 'Newest added' },
+  { value: 'deadline', label: 'Deadline soonest' },
+  { value: '-deadline', label: 'Deadline latest' },
+];
+
 export const MAX_NOTES_LENGTH = 500;
 
 const findOptionLabel = (options, value) => {
