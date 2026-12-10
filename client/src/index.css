@@ -415,6 +415,10 @@ a:hover {
 .badge-status-rejected { background: #fee2e2; color: #b91c1c; }
 .badge-status-selected { background: #dcfce7; color: #15803d; }
 
+.badge-priority-low { background: #f1f5f9; color: #475569; }
+.badge-priority-medium { background: #fef9c3; color: #a16207; }
+.badge-priority-high { background: #ffe4e6; color: #be123c; }
+
 .deadline-pill.tone-urgent {
   background: #fee2e2;
   color: #b91c1c;

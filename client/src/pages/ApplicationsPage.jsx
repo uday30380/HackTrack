@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getApplications } from '../api/applications';
 import ApplicationCard from '../components/ApplicationCard';
 import StateMessage from '../components/StateMessage';
-import { STATUS_OPTIONS, TYPE_OPTIONS } from '../components/applicationMeta';
+import { PRIORITY_OPTIONS, STATUS_OPTIONS, TYPE_OPTIONS } from '../components/applicationMeta';
 
 function ApplicationsPage({
   refreshKey,
@@ -15,6 +15,7 @@ function ApplicationsPage({
   const [applications, setApplications] = useState([]);
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
+  const [priorityFilter, setPriorityFilter] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -42,6 +43,7 @@ function ApplicationsPage({
       const items = await getApplications({
         type: typeFilter,
         status: statusFilter,
+        priority: priorityFilter,
         search: debouncedSearch,
       });
       setApplications(items);
@@ -50,17 +52,20 @@ function ApplicationsPage({
     } finally {
       setLoading(false);
     }
-  }, [typeFilter, statusFilter, debouncedSearch]);
+  }, [typeFilter, statusFilter, priorityFilter, debouncedSearch]);
 
   useEffect(() => {
     loadApplications();
   }, [loadApplications, refreshKey]);
 
-  const hasActiveFilters = Boolean(typeFilter || statusFilter || searchInput.trim());
+  const hasActiveFilters = Boolean(
+    typeFilter || statusFilter || priorityFilter || searchInput.trim()
+  );
 
   const handleClearFilters = () => {
     setTypeFilter('');
     setStatusFilter('');
+    setPriorityFilter('');
     setSearchInput('');
     setDebouncedSearch('');
   };
@@ -71,7 +76,7 @@ function ApplicationsPage({
         <div>
           <h2>All Applications</h2>
           <p className="section-subtitle">
-            Filter by type or status, or search by title and organization.
+            Filter by type, status, or priority, or search by title and organization.
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={onAddClick}>
@@ -111,6 +116,20 @@ function ApplicationsPage({
         >
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filter by priority"
+          value={priorityFilter}
+          onChange={(event) => setPriorityFilter(event.target.value)}
+          className="filter-select"
+        >
+          <option value="">All priorities</option>
+          {PRIORITY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

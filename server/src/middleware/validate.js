@@ -1,12 +1,22 @@
 const mongoose = require('mongoose');
 const {
   APPLICATION_TYPES,
+  APPLICATION_PRIORITIES,
   APPLICATION_STATUSES,
   MAX_NOTES_LENGTH,
   isValidUrl,
 } = require('../models/Application');
 
-const ALLOWED_FIELDS = ['title', 'type', 'organization', 'status', 'deadline', 'link', 'notes'];
+const ALLOWED_FIELDS = [
+  'title',
+  'type',
+  'organization',
+  'status',
+  'priority',
+  'deadline',
+  'link',
+  'notes',
+];
 
 const isValidDate = (value) => {
   if (!value || typeof value === 'boolean') return false;
@@ -62,6 +72,12 @@ const validateApplicationFields = (data, { partial = false } = {}) => {
   if (data.status !== undefined) {
     if (!APPLICATION_STATUSES.includes(data.status)) {
       errors.status = `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`;
+    }
+  }
+
+  if (data.priority !== undefined) {
+    if (!APPLICATION_PRIORITIES.includes(data.priority)) {
+      errors.priority = `Priority must be one of: ${APPLICATION_PRIORITIES.join(', ')}`;
     }
   }
 

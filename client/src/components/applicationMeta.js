@@ -12,17 +12,24 @@ export const STATUS_OPTIONS = [
   { value: 'selected', label: 'Selected' },
 ];
 
+export const PRIORITY_OPTIONS = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+];
+
 export const MAX_NOTES_LENGTH = 500;
 
-export const getStatusLabel = (value) => {
-  const match = STATUS_OPTIONS.find((item) => item.value === value);
+const findOptionLabel = (options, value) => {
+  const match = options.find((item) => item.value === value);
   return match ? match.label : value;
 };
 
-export const getTypeLabel = (value) => {
-  const match = TYPE_OPTIONS.find((item) => item.value === value);
-  return match ? match.label : value;
-};
+export const getStatusLabel = (value) => findOptionLabel(STATUS_OPTIONS, value);
+
+export const getTypeLabel = (value) => findOptionLabel(TYPE_OPTIONS, value);
+
+export const getPriorityLabel = (value) => findOptionLabel(PRIORITY_OPTIONS, value);
 
 export const formatDate = (value) => {
   if (!value) return 'No date';

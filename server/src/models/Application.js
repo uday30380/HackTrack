@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const APPLICATION_TYPES = ['internship', 'hackathon'];
+const APPLICATION_PRIORITIES = ['low', 'medium', 'high'];
 const APPLICATION_STATUSES = [
   'wishlist',
   'applied',
@@ -48,6 +49,14 @@ const applicationSchema = new mongoose.Schema(
       },
       default: 'wishlist',
     },
+    priority: {
+      type: String,
+      enum: {
+        values: APPLICATION_PRIORITIES,
+        message: 'Priority must be low, medium, or high',
+      },
+      default: 'medium',
+    },
     deadline: {
       type: Date,
       required: [true, 'Deadline is required'],
@@ -77,6 +86,7 @@ const Application = mongoose.model('Application', applicationSchema);
 
 module.exports = Application;
 module.exports.APPLICATION_TYPES = APPLICATION_TYPES;
+module.exports.APPLICATION_PRIORITIES = APPLICATION_PRIORITIES;
 module.exports.APPLICATION_STATUSES = APPLICATION_STATUSES;
 module.exports.MAX_NOTES_LENGTH = MAX_NOTES_LENGTH;
 module.exports.isValidUrl = isValidUrl;

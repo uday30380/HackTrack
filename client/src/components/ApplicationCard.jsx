@@ -1,4 +1,4 @@
-import { StatusBadge, TypeBadge } from './StatusBadge';
+import { PriorityBadge, StatusBadge, TypeBadge } from './StatusBadge';
 import { formatDate, getDeadlineMeta } from './applicationMeta';
 
 function ApplicationCard({ application, onEdit, onDelete }) {
@@ -10,6 +10,7 @@ function ApplicationCard({ application, onEdit, onDelete }) {
         <div className="badge-group">
           <TypeBadge type={application.type} />
           <StatusBadge status={application.status} />
+          <PriorityBadge priority={application.priority} />
         </div>
         {deadlineMeta.label && (
           <span className={`deadline-pill tone-${deadlineMeta.tone}`}>

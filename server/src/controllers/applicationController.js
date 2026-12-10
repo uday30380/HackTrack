@@ -1,6 +1,20 @@
 const Application = require('../models/Application');
+const {
+  APPLICATION_TYPES,
+  APPLICATION_PRIORITIES,
+  APPLICATION_STATUSES,
+} = Application;
 
-const ALLOWED_FIELDS = ['title', 'type', 'organization', 'status', 'deadline', 'link', 'notes'];
+const ALLOWED_FIELDS = [
+  'title',
+  'type',
+  'organization',
+  'status',
+  'priority',
+  'deadline',
+  'link',
+  'notes',
+];
 
 const normalizeDeadline = (value) => {
   // Store date-only strings at noon UTC so the calendar day stays the same across timezones
@@ -28,20 +42,49 @@ const createNotFoundError = () => {
   return error;
 };
 
+const QUERY_FILTERS = [
+  {
+    key: 'type',
+    allowed: APPLICATION_TYPES,
+    message: 'Type must be internship or hackathon',
+  },
+  {
+    key: 'status',
+    allowed: APPLICATION_STATUSES,
+    message: `Status must be one of: ${APPLICATION_STATUSES.join(', ')}`,
+  },
+  {
+    key: 'priority',
+    allowed: APPLICATION_PRIORITIES,
+    message: 'Priority must be low, medium or high',
+  },
+];
+
 const getApplications = async (req, res, next) => {
   try {
-    const { type, status, search } = req.query;
+    const { search } = req.query;
     const filter = {};
+    const queryErrors = {};
 
-    if (type) {
-      filter.type = type;
+    for (const { key, allowed, message } of QUERY_FILTERS) {
+      const value = req.query[key];
+      if (value !== undefined && value !== '') {
+        if (typeof value !== 'string' || !allowed.includes(value)) {
+          queryErrors[key] = message;
+        } else {
+          filter[key] = value;
+        }
+      }
     }
 
-    if (status) {
-      filter.status = status;
+    if (Object.keys(queryErrors).length > 0) {
+      const error = new Error('Invalid query parameters');
+      error.statusCode = 400;
+      error.errors = queryErrors;
+      return next(error);
     }
 
-    if (search && search.trim()) {
+    if (search && typeof search === 'string' && search.trim()) {
       const searchRegex = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ title: searchRegex }, { organization: searchRegex }];
     }

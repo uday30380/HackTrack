@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   MAX_NOTES_LENGTH,
+  PRIORITY_OPTIONS,
   STATUS_OPTIONS,
   TYPE_OPTIONS,
   isValidHttpUrl,
@@ -12,6 +13,7 @@ const EMPTY_FORM = {
   type: 'internship',
   organization: '',
   status: 'wishlist',
+  priority: 'medium',
   deadline: '',
   link: '',
   notes: '',
@@ -34,6 +36,10 @@ const validateForm = (values) => {
 
   if (!STATUS_OPTIONS.some((item) => item.value === values.status)) {
     errors.status = 'Please select a valid status';
+  }
+
+  if (!PRIORITY_OPTIONS.some((item) => item.value === values.priority)) {
+    errors.priority = 'Please select a valid priority';
   }
 
   if (!values.deadline) {
@@ -65,6 +71,7 @@ function ApplicationForm({ initialData, onClose, onSubmit }) {
         type: initialData.type || 'internship',
         organization: initialData.organization || '',
         status: initialData.status || 'wishlist',
+        priority: initialData.priority || 'medium',
         deadline: toDateInputValue(initialData.deadline),
         link: initialData.link || '',
         notes: initialData.notes || '',
@@ -106,6 +113,7 @@ function ApplicationForm({ initialData, onClose, onSubmit }) {
         type: values.type,
         organization: values.organization.trim(),
         status: values.status,
+        priority: values.priority,
         deadline: values.deadline,
         link: values.link.trim(),
         notes: values.notes.trim(),
@@ -238,6 +246,24 @@ function ApplicationForm({ initialData, onClose, onSubmit }) {
               />
               {fieldErrors.deadline && <p className="field-error">{fieldErrors.deadline}</p>}
             </div>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="priority">Priority</label>
+            <select
+              id="priority"
+              name="priority"
+              value={values.priority}
+              onChange={handleChange}
+              className={fieldErrors.priority ? 'input-error' : ''}
+            >
+              {PRIORITY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.priority && <p className="field-error">{fieldErrors.priority}</p>}
           </div>
 
           <div className="form-group">

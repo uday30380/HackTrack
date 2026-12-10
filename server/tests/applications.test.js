@@ -78,6 +78,32 @@ describe('POST /api/applications', () => {
     expect(res.body.data.updatedAt).toBeDefined();
   });
 
+  test('saves priority "high" and defaults priority to "medium" when omitted', async () => {
+    const highRes = await request(app)
+      .post('/api/applications')
+      .send(validPayload({ priority: 'high' }));
+
+    expect(highRes.status).toBe(201);
+    expect(highRes.body.data.priority).toBe('high');
+
+    const defaultPayload = validPayload();
+    delete defaultPayload.priority;
+    const defaultRes = await request(app).post('/api/applications').send(defaultPayload);
+
+    expect(defaultRes.status).toBe(201);
+    expect(defaultRes.body.data.priority).toBe('medium');
+  });
+
+  test('returns 400 when priority is "urgent"', async () => {
+    const res = await request(app)
+      .post('/api/applications')
+      .send(validPayload({ priority: 'urgent' }));
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.errors).toHaveProperty('priority');
+  });
+
   test('saves date-only deadline 2026-12-13 and returns 13 Dec in local time', async () => {
     const res = await request(app)
       .post('/api/applications')
@@ -164,6 +190,44 @@ describe('GET /api/applications and /api/applications/upcoming', () => {
     expect(searchOrgRes.status).toBe(200);
     expect(searchOrgRes.body.count).toBe(1);
     expect(searchOrgRes.body.data[0].organization).toBe('Beta Labs');
+  });
+
+  test('filters by ?priority=high and rejects invalid ?priority=urgent with 400', async () => {
+    await Application.create([
+      validPayload({ title: 'High Priority Role', priority: 'high' }),
+      validPayload({ title: 'Low Priority Role', priority: 'low' }),
+      validPayload({ title: 'Medium Priority Role', priority: 'medium' }),
+    ]);
+
+    const highRes = await request(app)
+      .get('/api/applications')
+      .query({ priority: 'high' });
+
+    expect(highRes.status).toBe(200);
+    expect(highRes.body.count).toBe(1);
+    expect(highRes.body.data[0].title).toBe('High Priority Role');
+
+    const badPriorityRes = await request(app)
+      .get('/api/applications')
+      .query({ priority: 'urgent' });
+
+    expect(badPriorityRes.status).toBe(400);
+    expect(badPriorityRes.body.success).toBe(false);
+    expect(badPriorityRes.body.errors).toEqual({
+      priority: 'Priority must be low, medium or high',
+    });
+
+    const badTypeRes = await request(app)
+      .get('/api/applications')
+      .query({ type: 'invalid' });
+    expect(badTypeRes.status).toBe(400);
+    expect(badTypeRes.body.errors).toHaveProperty('type');
+
+    const badStatusRes = await request(app)
+      .get('/api/applications')
+      .query({ status: 'unknown' });
+    expect(badStatusRes.status).toBe(400);
+    expect(badStatusRes.body.errors).toHaveProperty('status');
   });
 
   test('GET /api/applications/upcoming returns items due in the next 7 days sorted by deadline', async () => {
