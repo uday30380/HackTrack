@@ -195,16 +195,17 @@ Error responses follow a consistent JSON structure:
 
 ## Screenshots
 
-> Save your screenshots in `docs/screenshots/` to display them here.
+### Dashboard View (Status Counts & Upcoming Deadlines)
+![Dashboard Screenshot](docs/screenshots/dashboard.png)
 
-- **Dashboard View (Status Counts & Upcoming Deadlines):**
-  ![Dashboard Screenshot](docs/screenshots/dashboard.png)
-- **Applications List, Filters & Sort:**
-  ![Applications List Screenshot](docs/screenshots/list-filters.png)
-- **Add / Edit Application Form & Validation:**
-  ![Application Form Screenshot](docs/screenshots/form-validation.png)
-- **Delete Confirmation Dialog:**
-  ![Delete Confirmation Screenshot](docs/screenshots/delete-dialog.png)
+### Applications List, Filters & Sort
+![Applications List Screenshot](docs/screenshots/list-filters.png)
+
+### Add / Edit Application Form & Validation
+![Application Form Screenshot](docs/screenshots/form-validation.png)
+
+### Delete Confirmation Dialog
+![Delete Confirmation Screenshot](docs/screenshots/delete-dialog.png)
 
 ## Using Code0
 
