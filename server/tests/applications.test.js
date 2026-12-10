@@ -8,8 +8,8 @@ let mongoServer;
 
 const daysFromToday = (days) => {
   const date = new Date();
-  date.setUTCHours(12, 0, 0, 0);
-  date.setUTCDate(date.getUTCDate() + days);
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + days);
   return date.toISOString();
 };
 
@@ -25,7 +25,9 @@ const validPayload = (overrides = {}) => ({
 });
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryServer.create({
+    instance: { launchTimeout: 30000 },
+  });
   await mongoose.connect(mongoServer.getUri());
 });
 
@@ -74,6 +76,20 @@ describe('POST /api/applications', () => {
     expect(res.body.data._id).toBeDefined();
     expect(res.body.data.createdAt).toBeDefined();
     expect(res.body.data.updatedAt).toBeDefined();
+  });
+
+  test('saves date-only deadline 2026-12-13 and returns 13 Dec in local time', async () => {
+    const res = await request(app)
+      .post('/api/applications')
+      .send(validPayload({ deadline: '2026-12-13' }));
+
+    expect(res.status).toBe(201);
+
+    const saved = new Date(res.body.data.deadline);
+    expect(saved.getFullYear()).toBe(2026);
+    expect(saved.getMonth()).toBe(11);
+    expect(saved.getDate()).toBe(13);
+    expect(saved.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })).toBe('13 Dec');
   });
 
   test('returns 400 with field errors for invalid payload', async () => {

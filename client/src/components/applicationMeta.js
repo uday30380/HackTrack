@@ -29,12 +29,10 @@ export const formatDate = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Invalid date';
 
-  // Format in UTC so YYYY-MM-DD deadlines do not shift by local timezone
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC',
   });
 };
 
@@ -42,7 +40,11 @@ export const toDateInputValue = (value) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 10);
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 };
 
 export const getDeadlineMeta = (value) => {
@@ -52,13 +54,13 @@ export const getDeadlineMeta = (value) => {
   }
 
   const now = new Date();
-  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const deadlineUtc = Date.UTC(
-    deadline.getUTCFullYear(),
-    deadline.getUTCMonth(),
-    deadline.getUTCDate()
+  const todayLocal = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const deadlineLocal = Date.UTC(
+    deadline.getFullYear(),
+    deadline.getMonth(),
+    deadline.getDate()
   );
-  const diffDays = Math.round((deadlineUtc - todayUtc) / (1000 * 60 * 60 * 24));
+  const diffDays = Math.round((deadlineLocal - todayLocal) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) {
     return { label: 'Past due', tone: 'muted' };

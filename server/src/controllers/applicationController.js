@@ -2,11 +2,19 @@ const Application = require('../models/Application');
 
 const ALLOWED_FIELDS = ['title', 'type', 'organization', 'status', 'deadline', 'link', 'notes'];
 
+const normalizeDeadline = (value) => {
+  // Store date-only strings at noon UTC so the calendar day stays the same across timezones
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T12:00:00.000Z`);
+  }
+  return value;
+};
+
 const pickApplicationFields = (body = {}) => {
   const payload = {};
   for (const field of ALLOWED_FIELDS) {
     if (body[field] !== undefined) {
-      payload[field] = body[field];
+      payload[field] = field === 'deadline' ? normalizeDeadline(body[field]) : body[field];
     }
   }
   return payload;
@@ -52,13 +60,13 @@ const getApplications = async (req, res, next) => {
 
 const getUpcomingApplications = async (req, res, next) => {
   try {
-    // Use UTC day boundaries so deadlines dated today are included regardless of server time
+    // Use local day boundaries so upcoming deadlines match the user's current calendar day
     const startOfToday = new Date();
-    startOfToday.setUTCHours(0, 0, 0, 0);
+    startOfToday.setHours(0, 0, 0, 0);
 
     const sevenDaysLater = new Date(startOfToday);
-    sevenDaysLater.setUTCDate(sevenDaysLater.getUTCDate() + 7);
-    sevenDaysLater.setUTCHours(23, 59, 59, 999);
+    sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
+    sevenDaysLater.setHours(23, 59, 59, 999);
 
     const applications = await Application.find({
       deadline: { $gte: startOfToday, $lte: sevenDaysLater },
