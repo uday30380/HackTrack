@@ -13,6 +13,15 @@ const daysFromToday = (days) => {
   return date.toISOString();
 };
 
+const localDateStringFromToday = (days) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const validPayload = (overrides = {}) => ({
   title: 'Software Engineer Intern',
   type: 'internship',
@@ -140,6 +149,38 @@ describe('POST /api/applications', () => {
       link: expect.any(String),
       notes: expect.any(String),
     });
+  });
+
+  it('returns 400 with errors.title when title is missing', async () => {
+    const payload = validPayload();
+    delete payload.title;
+
+    const res = await request(app).post('/api/applications').send(payload);
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.errors).toHaveProperty('title');
+  });
+
+  it('returns 400 with errors.deadline when deadline is missing', async () => {
+    const payload = validPayload();
+    delete payload.deadline;
+
+    const res = await request(app).post('/api/applications').send(payload);
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.errors).toHaveProperty('deadline');
+  });
+
+  it('returns 400 when deadline is an impossible calendar date 2026-02-30', async () => {
+    const res = await request(app)
+      .post('/api/applications')
+      .send(validPayload({ deadline: '2026-02-30' }));
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.errors).toHaveProperty('deadline');
   });
 });
 
@@ -341,6 +382,79 @@ describe('GET /api/applications and /api/applications/upcoming', () => {
       'Due In 6 Days',
     ]);
   });
+
+  it('handles search with "c++" safely without crashing', async () => {
+    await Application.create([
+      validPayload({ title: 'C++ Systems Intern' }),
+      validPayload({ title: 'Node.js Intern' }),
+    ]);
+
+    const res = await request(app).get('/api/applications').query({ search: 'c++' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(1);
+    expect(res.body.data[0].title).toBe('C++ Systems Intern');
+  });
+
+  it('handles search with "(test" safely and returns 200', async () => {
+    await Application.create([
+      validPayload({ title: 'QA (Test) Intern' }),
+      validPayload({ title: 'Backend Intern' }),
+    ]);
+
+    const res = await request(app).get('/api/applications').query({ search: '(test' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(1);
+    expect(res.body.data[0].title).toBe('QA (Test) Intern');
+  });
+
+  it('returns count 0 and empty array on /upcoming when nothing matches', async () => {
+    await Application.create([
+      validPayload({ title: 'Expired', deadline: daysFromToday(-3) }),
+      validPayload({ title: 'Next Month', deadline: daysFromToday(20) }),
+    ]);
+
+    const res = await request(app).get('/api/applications/upcoming');
+
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(0);
+    expect(res.body.data).toEqual([]);
+  });
+
+  it('includes today (local YYYY-MM-DD) on /upcoming and excludes yesterday and today + 8 days', async () => {
+    await request(app)
+      .post('/api/applications')
+      .send(validPayload({ title: 'Yesterday Item', deadline: localDateStringFromToday(-1) }));
+    await request(app)
+      .post('/api/applications')
+      .send(validPayload({ title: 'Today Date-Only', deadline: localDateStringFromToday(0) }));
+    await request(app)
+      .post('/api/applications')
+      .send(validPayload({ title: 'Day +8 Item', deadline: localDateStringFromToday(8) }));
+
+    const res = await request(app).get('/api/applications/upcoming');
+
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(1);
+    expect(res.body.data[0].title).toBe('Today Date-Only');
+  });
+
+  it('includes a rejected item inside the 7-day window on /upcoming', async () => {
+    await Application.create(
+      validPayload({
+        title: 'Rejected Within Window',
+        status: 'rejected',
+        deadline: daysFromToday(2),
+      })
+    );
+
+    const res = await request(app).get('/api/applications/upcoming');
+
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(1);
+    expect(res.body.data[0].status).toBe('rejected');
+  });
 });
 
 describe('GET /api/applications/:id', () => {
@@ -361,6 +475,13 @@ describe('GET /api/applications/:id', () => {
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
     expect(res.body.errors).toHaveProperty('id');
+  });
+
+  it('returns 400 (not 500) for malformed id "abc" on GET /:id', async () => {
+    const res = await request(app).get('/api/applications/abc');
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
   });
 
   test('returns 404 for a valid ObjectId that does not exist', async () => {
@@ -418,6 +539,58 @@ describe('PUT /api/applications/:id', () => {
       .send({ status: 'applied' });
     expect(missingRes.status).toBe(404);
   });
+
+  it('returns 400 (not 500) for malformed id "abc" on PUT /:id', async () => {
+    const res = await request(app)
+      .put('/api/applications/abc')
+      .send({ priority: 'high' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('updates only priority when { priority: "high" } is sent and preserves other fields', async () => {
+    const created = await Application.create(
+      validPayload({
+        title: 'Cloud Intern',
+        organization: 'Frigga Cloud',
+        status: 'applied',
+        priority: 'low',
+      })
+    );
+
+    const res = await request(app)
+      .put(`/api/applications/${created._id}`)
+      .send({ priority: 'high' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.priority).toBe('high');
+    expect(res.body.data.title).toBe('Cloud Intern');
+    expect(res.body.data.organization).toBe('Frigga Cloud');
+    expect(res.body.data.status).toBe('applied');
+    expect(res.body.data.deadline).toBe(created.deadline.toISOString());
+  });
+
+  it('returns 400 when PUT sends invalid priority "urgent"', async () => {
+    const created = await Application.create(validPayload());
+
+    const res = await request(app)
+      .put(`/api/applications/${created._id}`)
+      .send({ priority: 'urgent' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.errors).toHaveProperty('priority');
+  });
+
+  it('returns 400 when PUT sends an empty body {}', async () => {
+    const created = await Application.create(validPayload());
+
+    const res = await request(app).put(`/api/applications/${created._id}`).send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
 });
 
 describe('DELETE /api/applications/:id', () => {
@@ -440,5 +613,22 @@ describe('DELETE /api/applications/:id', () => {
     const missingId = new mongoose.Types.ObjectId();
     const missingRes = await request(app).delete(`/api/applications/${missingId}`);
     expect(missingRes.status).toBe(404);
+  });
+
+  it('returns 400 (not 500) for malformed id "abc" on DELETE /:id', async () => {
+    const res = await request(app).delete('/api/applications/abc');
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('returns 404 on a second DELETE for the same id', async () => {
+    const created = await Application.create(validPayload());
+
+    const firstDelete = await request(app).delete(`/api/applications/${created._id}`);
+    expect(firstDelete.status).toBe(200);
+
+    const secondDelete = await request(app).delete(`/api/applications/${created._id}`);
+    expect(secondDelete.status).toBe(404);
   });
 });
